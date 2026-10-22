@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Zuply Squoosh — Otimizador e Conversor de Imagens em Lote</title>
+    <meta name="description" content="Converta e otimize múltiplas imagens simultaneamente no navegador (MozJPEG, WebP, AVIF, OxiPNG) com comparação Antes/Depois idêntica ao Squoosh e salvamento com nome original." />
+    <meta name="theme-color" content="#009dff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zuply Squoosh" />
+    <meta name="application-name" content="Zuply Squoosh" />
+
+    <!-- Favicons & Ícones PWA gerados a partir de images/logo.jpeg (ZS Minimalista Arredondado) -->
+    <link rel="shortcut icon" href="favicon.ico?v=5" />
+    <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png?v=5" />
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon-64.png?v=5" />
+    <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png?v=5" />
+    <link rel="manifest" href="manifest.json?v=5" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/css/styles.css?v=5" />
+</head>
+<body class="bg-[#13151a] text-slate-100 antialiased overflow-hidden h-screen w-screen flex flex-col">
+
+    <!-- Inputs ocultos para seleção de múltiplos arquivos ou pasta inteira -->
+    <input type="file" id="file-input-multiple" multiple accept="image/*,.heic,.avif,.webp" class="hidden" />
+    <input type="file" id="file-input-folder" webkitdirectory directory multiple class="hidden" />
+
+    <!-- Overlay Global de Drag & Drop -->
+    <div id="global-drop-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md items-center justify-center p-8 pointer-events-none">
+        <div class="border-4 border-dashed border-[#009dff] rounded-3xl p-12 max-w-xl w-full text-center bg-[#009dff]/10 shadow-2xl">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-[#009dff] flex items-center justify-center text-white shadow-lg shadow-[#009dff]/40">
+                <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-extrabold text-white">Solte suas imagens aqui!</h2>
+            <p class="text-slate-300 mt-2 text-sm">Suas configurações salvas serão aplicadas automaticamente em todas as imagens.</p>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         TELA 1: LANDING / DROPZONE INICIAL (SEM SCROLL VERTICAL OU HORIZONTAL)
+         ====================================================================== -->
+    <main id="landing-screen" class="relative flex-1 h-full w-full flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden checkerboard-bg">
+        <div class="pointer-events-none absolute -top-28 -left-28 w-96 h-96 rounded-full bg-[#ff0055]/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-28 -right-28 w-96 h-96 rounded-full bg-[#009dff]/20 blur-3xl"></div>
+
+        <div class="relative z-10 max-w-xl w-full text-center">
+            <!-- Badge Superior -->
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900/90 border border-white/10 text-xs font-semibold text-slate-300 mb-3 shadow-lg">
+                <span class="w-2 h-2 rounded-full bg-[#009dff] animate-ping"></span>
+                <span>100% Local no Navegador • Sem Limite de Imagens • Preserva o Nome Original</span>
+            </div>
+
+            <!-- Logo Oficial Zuply Squoosh + Título -->
+            <div class="flex flex-col items-center justify-center mb-2">
+                <img src="images/icon-192.png?v=5" alt="Logo Zuply Squoosh" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl shadow-xl mb-2 object-contain" />
+                <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white">
+                    Zuply <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#ff0055] via-rose-500 to-[#009dff]">Squoosh</span>
+                </h1>
+            </div>
+            <p class="text-slate-400 text-sm sm:text-base max-w-lg mx-auto mb-5">
+                Converta e otimize <strong class="text-slate-200">várias imagens de uma só vez</strong> com todas as opções do Squoosh e salvamento automático.
+            </p>
+
+            <!-- Card Central Dropzone -->
+            <div class="squoosh-glass rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-dashed border-white/15 hover:border-[#009dff]/70 transition-all">
+                <div class="relative w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-4 flex items-center justify-center">
+                    <div class="dropzone-blob absolute inset-0 rounded-full bg-gradient-to-tr from-[#ff0055] to-[#009dff] opacity-25 blur-md"></div>
+                    <button type="button" id="btn-pick-files" class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#ff0055] hover:bg-[#e0004b] text-white flex items-center justify-center shadow-xl shadow-[#ff0055]/40 transition-transform hover:scale-105 cursor-pointer">
+                        <svg class="w-9 h-9 sm:w-10 sm:h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <h2 class="text-lg sm:text-2xl font-bold text-white mb-1.5">
+                    Arraste e solte suas imagens aqui
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-400 mb-5">
+                    Aceita múltiplas imagens de uma vez • Ou pressione <kbd class="px-2 py-0.5 rounded bg-slate-800 border border-white/15 text-xs text-slate-200">Ctrl+V</kbd> / <kbd class="px-2 py-0.5 rounded bg-slate-800 border border-white/15 text-xs text-slate-200">⌘+V</kbd>
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" onclick="document.getElementById('btn-pick-files').click()" class="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-[#ff0055] hover:bg-[#e0004b] shadow-lg shadow-[#ff0055]/25 transition-all cursor-pointer">
+                        Selecionar Várias Imagens
+                    </button>
+                    <button type="button" id="btn-pick-folder" class="px-5 py-2.5 rounded-xl font-semibold text-sm text-slate-200 bg-slate-800/90 hover:bg-slate-700 border border-white/10 transition-all flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4 text-[#009dff]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                        </svg>
+                        Selecionar Pasta Inteira
+                    </button>
+                    <button type="button" id="btn-install-pwa" class="hidden px-4 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-[#009dff] hover:bg-[#0084d6] shadow-lg shadow-[#009dff]/25 transition-all items-center gap-1.5 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        <span>Instalar App (PWA)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ======================================================================
+         TELA 2: WORKSPACE DO EDITOR SQUOOSH + CARD FLUTUANTE FIEL AO ORIGINAL
+         ====================================================================== -->
+    <section id="workspace-screen" class="hidden flex-1 flex flex-col h-full w-full overflow-hidden relative">
+
+        <!-- BARRA SUPERIOR DE CONTROLE & SALVAMENTO EM LOTE -->
+        <header id="viewport-toolbar" class="h-14 shrink-0 squoosh-glass border-b border-white/10 px-4 flex items-center justify-between gap-2 z-30">
+            <!-- Esquerda: Logo + Adicionar Mais -->
+            <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2">
+                    <img src="images/favicon-64.png?v=5" alt="Zuply" class="w-7 h-7 object-contain" />
+                    <span class="font-black tracking-tight text-white text-base sm:text-lg">Zuply <span class="text-[#e92c4d]">Squoosh</span></span>
+                </div>
+
+                <div class="h-5 w-px bg-white/10 mx-1"></div>
+
+                <button type="button" id="btn-add-more-files" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/10 flex items-center gap-1.5 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4 text-[#ff0055]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>+ Imagens</span>
+                </button>
+
+                <button type="button" id="btn-clear-queue" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer">
+                    Limpar Fila
+                </button>
+            </div>
+
+            <!-- Centro: Controles de Zoom e Comparação -->
+            <div class="hidden lg:flex items-center gap-1 bg-slate-900/90 border border-white/10 rounded-xl p-1">
+                <button type="button" id="btn-zoom-out" title="Diminuir Zoom" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+                </button>
+                <span id="viewport-zoom-label" class="px-2 text-xs font-mono font-semibold text-slate-200 min-w-[52px] text-center">100%</span>
+                <button type="button" id="btn-zoom-in" title="Aumentar Zoom" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                </button>
+                <div class="h-4 w-px bg-white/10 mx-0.5"></div>
+                <button type="button" id="btn-zoom-fit" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    Ajustar
+                </button>
+                <button type="button" id="btn-zoom-100" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    1:1
+                </button>
+                <button type="button" id="btn-toggle-pixelated" title="Renderização Pixelada" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+                    Pixels
+                </button>
+                <button type="button" id="btn-toggle-split" title="Alternar Divisor Antes/Depois" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#ff0055] text-white transition-colors cursor-pointer">
+                    Divisor
+                </button>
+            </div>
+
+            <!-- Direita: Botões de Salvamento em Lote sem abrir abas -->
+            <div class="flex items-center gap-2">
+                <button type="button" id="btn-change-folder" title="Escolher em qual pasta do computador as imagens serão salvas diretamente" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                    </svg>
+                    <span id="label-btn-change-folder">Pasta: Escolher ao Salvar</span>
+                </button>
+
+                <button type="button" id="btn-save-folder" title="Salva todas as imagens direto na pasta do computador mantendo os nomes originais (sem abrir abas)" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    <span id="label-btn-save-folder">Salvar Todas na Pasta</span>
+                </button>
+
+                <button type="button" id="btn-download-zip" title="Baixar pacote único .ZIP contendo todas as imagens com seus nomes originais" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#e92c4d] hover:bg-[#d42342] text-slate-950 shadow-lg shadow-[#009dff]/25 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span id="" class="text-white">Baixar .ZIP</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ÁREA PRINCIPAL: CANVAS COMPARADOR + PAINEL FLUTUANTE SQUOOSH -->
+        <div class="relative flex-1 flex overflow-hidden">
+
+            <!-- CANVAS SPLIT-VIEW -->
+            <div id="viewport-container" class="relative flex-1 h-full overflow-hidden checkerboard-bg flex items-center justify-center cursor-grab">
+
+                <!-- Palco sincronizado onde Original e Otimizada ficam sobrepostas -->
+                <div id="viewport-stage" class="relative origin-center select-none pointer-events-none">
+                    <img id="viewport-img-original" src="" alt="Original" class="absolute inset-0 w-full h-full object-fill select-none pointer-events-none" draggable="false" />
+                    <img id="viewport-img-compressed" src="" alt="Otimizada" class="absolute inset-0 w-full h-full object-fill select-none pointer-events-none" draggable="false" />
+                </div>
+
+                <!-- Linha Divisória Vertical + Botão Circular Arrastável -->
+                <div id="viewport-split-line" class="split-line" style="left: 50%;">
+                    <div class="absolute top-4 right-3 px-2 py-0.5 rounded bg-slate-950/85 border border-white/15 text-[10px] font-bold tracking-wider uppercase text-slate-300 whitespace-nowrap">
+                        Original
+                    </div>
+                    <div class="absolute top-4 left-3 px-2 py-0.5 rounded bg-[#009dff] text-[10px] font-extrabold tracking-wider uppercase text-slate-950 whitespace-nowrap">
+                        Otimizada
+                    </div>
+
+                    <div id="viewport-split-handle" class="split-handle" title="Arraste para comparar Original vs Otimizada">
+                        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-4 3 4 3m8-6l4 3-4 3"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- PILL INFERIOR ESQUERDO: IMAGEM ORIGINAL -->
+                <div id="bottom-bars" class="absolute bottom-4 left-4 pointer-events-none z-20">
+                    <div class="squoosh-glass rounded-xl px-4 py-2.5 shadow-2xl pointer-events-auto flex items-center gap-3 min-w-[220px] max-w-xs border border-white/15">
+                        <div class="w-2 h-8 rounded-full bg-slate-400 shrink-0"></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Original</span>
+                                <span id="pill-orig-dims" class="text-[11px] text-slate-400 font-mono">0 × 0</span>
+                            </div>
+                            <p id="pill-orig-name" class="text-xs font-semibold text-slate-200 truncate">arquivo.jpg</p>
+                            <p id="pill-orig-size" class="text-sm font-extrabold text-white mt-0.5">0 KB</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==========================================================
+                     PAINEL FLUTUANTE DIREITO IDÊNTICO AO SQUOOSH.APP
+                     (Edit + Resize + Reduce Palette + Compress + Advanced Settings
+                      + Badge [ ↓ 81% | 12.0 kB ] + Botão Download Orgânico)
+                     ========================================================== -->
+                <aside id="editor-sidebar" class="absolute top-3 right-3 bottom-3 w-[320px] sm:w-[345px] flex flex-col justify-end pointer-events-none z-30">
+
+                    <!-- Card Flutuante Rolável (Edit & Compress) -->
+                    <div class="squoosh-glass rounded-xl shadow-2xl border border-white/15 overflow-y-auto max-h-[calc(100%-82px)] pointer-events-auto flex flex-col divide-y divide-white/10">
+
+                        <!-- Barra Topo do Card: Sincronização em Lote + Status LocalStorage -->
+                        <div class="px-3.5 py-2 bg-slate-950/90 flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 cursor-pointer" title="Quando marcado, qualquer alteração de formato ou qualidade vale para todas as imagens da fila">
+                                <input type="checkbox" id="toggle-sync-all" checked class="rounded bg-slate-800 border-white/20 text-[#009dff] focus:ring-0 cursor-pointer" />
+                                <span class="text-xs font-bold text-slate-200">Aplicar a todas da fila</span>
+                            </label>
+                            <span id="storage-saved-indicator" class="text-[10px] font-semibold text-emerald-400 flex items-center gap-1" title="Suas escolhas ficam salvas no navegador para quando recarregar a página">
+                                ✓ Salvo no navegador
+                            </span>
+                        </div>
+
+                        <!-- ==================================================
+                             CABEÇALHO AZUL: EDIT (Idêntico à imagem enviada)
+                             ================================================== -->
+                        <div class="squoosh-section-header px-4 py-2.5 flex items-center justify-between">
+                            <span class="text-base font-extrabold tracking-tight text-slate-950">Edit</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btn-rotate-left" title="Girar 90° para a Esquerda" class="p-1 rounded hover:bg-black/15 text-slate-950 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                </button>
+                                <button type="button" id="btn-rotate-right" title="Girar 90° para a Direita" class="p-1 rounded hover:bg-black/15 text-slate-950 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+                                </button>
+                                <button type="button" id="btn-flip-h" title="Espelhar Horizontalmente (Flip H)" class="p-1 rounded hover:bg-black/15 text-slate-950 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>
+                                </button>
+                                <button type="button" id="btn-flip-v" title="Espelhar Verticalmente (Flip V)" class="p-1 rounded hover:bg-black/15 text-slate-950 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16l5 5 5-5M7 8l5-5 5 5"/></svg>
+                                </button>
+                                <button type="button" id="btn-reset-settings" title="Restaurar configurações padrão" class="p-1 rounded hover:bg-black/15 text-slate-950 transition-colors cursor-pointer">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- LINHA 1: RESIZE -->
+                        <div class="px-4 py-3 bg-[#1e2128]">
+                            <div class="flex items-center justify-between">
+                                <label for="toggle-resize" class="text-sm font-medium text-white cursor-pointer">Resize</label>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="toggle-resize" class="sr-only peer" />
+                                    <div class="w-10 h-5 bg-black/60 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 peer-checked:after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#009dff]"></div>
+                                </label>
+                            </div>
+
+                            <!-- Conteúdo expansível do Resize -->
+                            <div id="resize-panel-body" class="hidden mt-3 pt-3 border-t border-white/10 space-y-3">
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Method:</label>
+                                    <select id="select-resize-method" class="w-full rounded-lg bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#009dff]">
+                                        <option value="lanczos3">Lanczos3 (Alta Nitidez)</option>
+                                        <option value="mitchell">Mitchell (Suave)</option>
+                                        <option value="catmull-rom">Catmull-Rom (Cúbico)</option>
+                                        <option value="triangle">Triangle (Bilinear)</option>
+                                        <option value="pixelated">Nearest Neighbor (Pixelado)</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Preset:</label>
+                                    <select id="select-resize-preset" class="w-full rounded-lg bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#009dff]">
+                                        <option value="100">100% (Original)</option>
+                                        <option value="75">75%</option>
+                                        <option value="50">50%</option>
+                                        <option value="25">25%</option>
+                                        <option value="w1920">Largura Full HD (1920px)</option>
+                                        <option value="w1280">Largura HD (1280px)</option>
+                                        <option value="w800">Largura Web (800px)</option>
+                                        <option value="custom">Personalizado (px)</option>
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Width:</label>
+                                        <input type="number" id="input-resize-width" min="1" max="16000" class="w-full rounded-lg bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white font-mono" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Height:</label>
+                                        <input type="number" id="input-resize-height" min="1" max="16000" class="w-full rounded-lg bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white font-mono" />
+                                    </div>
+                                </div>
+
+                                <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                                    <span>Maintain aspect ratio</span>
+                                    <input type="checkbox" id="toggle-aspect-ratio" checked class="rounded bg-slate-800 border-white/20 text-[#009dff]" />
+                                </label>
+
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Fit method:</label>
+                                    <select id="select-fit-method" class="w-full rounded-lg bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white">
+                                        <option value="stretch">Stretch</option>
+                                        <option value="contain">Contain</option>
+                                        <option value="cover">Cover</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- LINHA 2: REDUCE PALETTE -->
+                        <div class="px-4 py-3 bg-[#1e2128]">
+                            <div class="flex items-center justify-between">
+                                <label for="toggle-reduce-palette" class="text-sm font-medium text-white cursor-pointer">Reduce palette</label>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="toggle-reduce-palette" class="sr-only peer" />
+                                    <div class="w-10 h-5 bg-black/60 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 peer-checked:after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#009dff]"></div>
+                                </label>
+                            </div>
+
+                            <!-- Conteúdo expansível do Reduce Palette (Colors + Dithering igual ao Squoosh) -->
+                            <div id="palette-panel-body" class="hidden mt-3 pt-3 border-t border-white/10 space-y-3">
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Colors:</span>
+                                        <span id="label-palette-colors" class="font-mono font-bold text-white">64</span>
+                                    </div>
+                                    <input type="range" id="range-palette-colors" min="2" max="256" value="64" class="squoosh-range" />
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Dithering:</span>
+                                        <span id="label-palette-dither" class="font-mono font-bold text-white">50%</span>
+                                    </div>
+                                    <input type="range" id="range-palette-dither" min="0" max="100" value="50" class="squoosh-range" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ==================================================
+                             CABEÇALHO AZUL: COMPRESS (Idêntico à imagem enviada)
+                             ================================================== -->
+                        <div class="squoosh-section-header px-4 py-2.5 flex items-center justify-between">
+                            <span class="text-base font-extrabold tracking-tight text-slate-950">Compress</span>
+                            <span id="active-codec-pill" class="px-2 py-0.5 rounded bg-black/15 text-[11px] font-extrabold text-slate-950">WebP</span>
+                        </div>
+
+                        <!-- CORPO DO COMPRESS -->
+                        <div class="px-4 py-3.5 bg-[#1e2128] space-y-3.5">
+
+                            <!-- Seletor de Formato / Codec (MozJPEG, WebP, AVIF, OxiPNG...) -->
+                            <div>
+                                <select id="select-format" class="w-full rounded-md bg-[#2b2f3a] hover:bg-[#323744] border border-white/15 px-3 py-2 text-sm font-medium text-white focus:outline-none focus:border-[#009dff] cursor-pointer transition-colors">
+                                    <option value="mozjpeg">MozJPEG (.jpg)</option>
+                                    <option value="webp">WebP (.webp)</option>
+                                    <option value="avif">AVIF (.avif)</option>
+                                    <option value="oxipng">OxiPNG (.png)</option>
+                                    <option value="browser-jpeg">Browser JPEG (.jpg)</option>
+                                    <option value="browser-webp">Browser WebP (.webp)</option>
+                                    <option value="browser-png">Browser PNG (.png)</option>
+                                    <option value="original">Manter Formato Original</option>
+                                </select>
+                            </div>
+
+                            <!-- Toggle Lossless (para WebP / AVIF) -->
+                            <div id="lossless-control-group" class="flex items-center justify-between">
+                                <label for="toggle-lossless" class="text-xs font-medium text-slate-200 cursor-pointer">Lossless (Sem perda)</label>
+                                <input type="checkbox" id="toggle-lossless" class="rounded bg-slate-800 border-white/25 text-[#009dff] cursor-pointer" />
+                            </div>
+
+                            <!-- Quality: 75 + Slider Azul Ciano (Idêntico à captura do Squoosh) -->
+                            <div id="quality-control-group" class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label for="range-quality" class="text-sm font-normal text-white">Quality:</label>
+                                    <input type="number" id="input-quality-num" min="1" max="100" value="75" class="w-14 bg-transparent text-right text-sm font-mono font-semibold text-white focus:outline-none focus:bg-slate-800 rounded px-1" />
+                                </div>
+                                <input type="range" id="range-quality" min="1" max="100" value="75" class="squoosh-range" />
+                            </div>
+                        </div>
+
+                        <!-- ==================================================
+                             ACCORDION: > Advanced settings (Idêntico ao Squoosh)
+                             ================================================== -->
+                        <div class="bg-[#1e2128]">
+                            <button type="button" id="btn-toggle-advanced" class="w-full px-4 py-2.5 flex items-center gap-2 text-left text-sm font-medium text-white hover:bg-white/5 transition-colors cursor-pointer">
+                                <svg id="icon-advanced-arrow" class="w-4 h-4 text-slate-300 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                                </svg>
+                                <span>Advanced settings</span>
+                            </button>
+
+                            <div id="advanced-settings-body" class="hidden px-4 pb-4 pt-2 border-t border-white/10 space-y-3 bg-[#181b21]">
+                                <!-- Channels / Espaço de Cor -->
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">Channels (Espaço de Cor):</label>
+                                    <select id="select-color-space" class="w-full rounded bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white">
+                                        <option value="ycbcr">YCbCr (Cor Padrão)</option>
+                                        <option value="rgb">RGB (Fidelidade Total)</option>
+                                        <option value="grayscale">Grayscale (Preto e Branco)</option>
+                                    </select>
+                                </div>
+
+                                <!-- Effort / Nível de Esforço -->
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Effort (Esforço de Compressão):</span>
+                                        <span id="label-adv-effort" class="font-mono font-bold text-[#009dff]">4</span>
+                                    </div>
+                                    <input type="range" id="range-adv-effort" min="0" max="9" value="4" class="squoosh-range" />
+                                </div>
+
+                                <!-- Smoothing (Suavização estilo MozJPEG/WebP) -->
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Smoothing (Suavização):</span>
+                                        <span id="label-adv-smoothing" class="font-mono font-bold text-[#009dff]">0</span>
+                                    </div>
+                                    <input type="range" id="range-adv-smoothing" min="0" max="100" value="0" class="squoosh-range" />
+                                </div>
+
+                                <!-- Sharpen (Nitidez / Unsharp Mask) -->
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Sharpness (Realçar Nitidez):</span>
+                                        <span id="label-adv-sharpen" class="font-mono font-bold text-[#009dff]">0</span>
+                                    </div>
+                                    <input type="range" id="range-adv-sharpen" min="0" max="100" value="0" class="squoosh-range" />
+                                </div>
+
+                                <!-- Alpha Quality -->
+                                <div id="adv-alpha-group">
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="text-slate-300">Alpha quality (Transparência):</span>
+                                        <span id="label-adv-alpha" class="font-mono font-bold text-[#009dff]">100</span>
+                                    </div>
+                                    <input type="range" id="range-adv-alpha" min="0" max="100" value="100" class="squoosh-range" />
+                                </div>
+
+                                <!-- Opções específicas MozJPEG -->
+                                <div id="adv-mozjpeg-group" class="space-y-2.5 pt-2 border-t border-white/10">
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Subsample chroma by:</label>
+                                        <select id="select-chroma-subsampling" class="w-full rounded bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white">
+                                            <option value="420">4:2:0 (Padrão Compacto)</option>
+                                            <option value="422">4:2:2 (Intermediário)</option>
+                                            <option value="444">4:4:4 (Sem perda de cor)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Quantization table:</label>
+                                        <select id="select-quant-table" class="w-full rounded bg-[#2b2f3a] border border-white/15 px-2.5 py-1.5 text-xs text-white">
+                                            <option value="annex-k">JPEG Annex K (Padrão)</option>
+                                            <option value="flat">Flat</option>
+                                            <option value="mssim">MSSIM-tuned Kodak</option>
+                                            <option value="imagemagick">ImageMagick</option>
+                                            <option value="psnr-hvs">PSNR-HVS-M-tuned Kodak</option>
+                                        </select>
+                                    </div>
+                                    <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                                        <span>Progressive rendering</span>
+                                        <input type="checkbox" id="toggle-progressive" checked class="rounded bg-slate-800 border-white/20 text-[#009dff]" />
+                                    </label>
+                                    <label class="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                                        <span>Optimize Huffman tables</span>
+                                        <input type="checkbox" id="toggle-huffman" checked class="rounded bg-slate-800 border-white/20 text-[#009dff]" />
+                                    </label>
+                                    <div class="flex items-center justify-between pt-1">
+                                        <span class="text-xs text-slate-300">Fundo p/ transparência (Matte):</span>
+                                        <input type="color" id="input-matte-color" value="#ffffff" class="w-8 h-6 rounded cursor-pointer bg-transparent border border-white/20" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RESUMO CLARO DO QUE VAI SER BAIXADO -->
+                        <div class="px-4 py-2.5 bg-slate-950/90 text-xs">
+                            <div class="flex items-center justify-between text-slate-400">
+                                <span>Vai salvar como:</span>
+                                <span id="active-format-summary" class="font-bold text-[#009dff]">WebP • Q:75</span>
+                            </div>
+                            <p id="active-output-filename" class="font-mono font-bold text-emerald-400 truncate mt-0.5" title="">imagem.webp</p>
+                        </div>
+                    </div>
+
+                    <!-- ======================================================
+                         BARRA INFERIOR DO CARD: [ ↓ 81% | 12.0 kB ] + BOTÃO BLOB
+                         (Idêntico à captura de tela do Squoosh!)
+                         ====================================================== -->
+                    <div class="mt-2.5 flex items-center justify-end gap-3 pointer-events-auto">
+                        <!-- Badge Duplo Squoosh -->
+                        <div class="flex items-stretch rounded-lg overflow-hidden shadow-2xl border border-white/15 bg-[#181a20]">
+                            <div id="pill-comp-savings-box" class="squoosh-savings-arrow bg-[#009dff] text-slate-950 px-3 py-2 flex items-center justify-center font-black text-xl leading-none">
+                                <span id="pill-comp-savings">↓81%</span>
+                            </div>
+                            <div class="px-3.5 py-1.5 flex flex-col justify-center min-w-[92px]">
+                                <div class="flex items-center gap-1.5">
+                                    <span id="pill-comp-size" class="text-sm font-extrabold text-white">12.0 kB</span>
+                                    <svg id="active-processing-spinner" class="hidden w-3.5 h-3.5 text-[#009dff] animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                    </svg>
+                                </div>
+                                <span id="pill-comp-dims" class="text-[10px] font-mono text-slate-400">0 × 0</span>
+                            </div>
+                        </div>
+
+                        <!-- Botão de Download Orgânico Azul Estilo Squoosh -->
+                        <button type="button" id="btn-download-active" title="Baixar esta imagem agora com o nome original" class="squoosh-dl-btn-wrap group cursor-pointer focus:outline-none">
+                            <span class="squoosh-dl-blob-1 group-hover:scale-110 transition-transform"></span>
+                            <span class="squoosh-dl-blob-2 group-hover:scale-105 transition-transform"></span>
+                            <svg class="relative z-10 w-7 h-7 text-white drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+
+        <!-- ==================================================================
+             BARRA INFERIOR: FILA DE MÚLTIPLAS IMAGENS (BATCH FILMSTRIP)
+             ================================================================== -->
+        <footer id="batch-queue-strip" class="h-24 shrink-0 squoosh-glass border-t border-white/10 px-4 flex items-center gap-4 z-30">
+            <div class="shrink-0 pr-3 border-r border-white/10 hidden sm:block">
+                <div class="flex items-center gap-2">
+                    <span id="queue-count-badge" class="px-2 py-0.5 rounded-md bg-[#009dff]/20 text-[#009dff] border border-[#009dff]/30 text-xs font-extrabold">0 imagens</span>
+                </div>
+                <div id="batch-total-summary" class="text-xs text-slate-400 mt-1.5 whitespace-nowrap">
+                    Total: 0 KB → 0 KB
+                </div>
+            </div>
+
+            <div id="queue-items-container" class="flex-1 flex items-center gap-2.5 overflow-x-auto py-2">
+                <!-- Cards das imagens inseridos dinamicamente via app.js -->
+            </div>
+        </footer>
+    </section>
+
+    <!-- ======================================================================
+         COMPONENTES GLOBAIS: TOASTS E MODAL DE CONFIRMAÇÃO
+         ====================================================================== -->
+    <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+        <div class="squoosh-glass rounded-2xl max-w-md w-full p-6 shadow-2xl border border-white/15">
+            <h3 id="confirm-modal-title" class="text-lg font-bold text-white">Confirmar</h3>
+            <p id="confirm-modal-message" class="text-sm text-slate-300 mt-2">Tem certeza que deseja realizar esta ação?</p>
+            <div class="flex items-center justify-end gap-3 mt-6">
+                <button type="button" id="confirm-modal-cancel" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" id="confirm-modal-accept" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#ff0055] hover:bg-[#e0004b] transition-colors cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Iframe oculto para garantir que downloads nunca abram nova aba -->
+    <iframe name="hidden-dl-frame" id="hidden-dl-frame" class="hidden"></iframe>
+
+    <!-- Scripts Modulares em Vanilla JS Puro -->
+    <script src="assets/js/ui.js?v=4"></script>
+    <script src="assets/js/zip-builder.js?v=4"></script>
+    <script src="assets/js/image-processor.js?v=4"></script>
+    <script src="assets/js/viewport.js?v=4"></script>
+    <script src="assets/js/app.js?v=4"></script>
+</body>
+</html>
